@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор вклада</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #080604; font-family: 'Courier New', monospace; color: #d4b870; }
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: #0d0b07; }
+::-webkit-scrollbar-thumb { background: #3a2f1a; border-radius: 3px; }
+
+.wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px; position: relative; z-index: 1; }
+.grid-bg { position: fixed; inset: 0; pointer-events: none;
+  background-image: linear-gradient(#1a1200 1px, transparent 1px), linear-gradient(90deg, #1a1200 1px, transparent 1px);
+  background-size: 40px 40px; opacity: 0.35; }
+
+h1 { font-size: clamp(20px,5vw,34px); color: #c9a84c; letter-spacing: 3px;
+  text-shadow: 0 0 40px rgba(201,168,76,0.3); text-align: center; }
+.subtitle { color: #5a4820; font-size: 11px; letter-spacing: 6px; text-align: center; margin-bottom: 8px; }
+.divider { color: #3a2f1a; font-size: 11px; letter-spacing: 4px; text-align: center; margin: 6px 0 30px; }
+
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+@media (max-width: 640px) { .cols { grid-template-columns: 1fr; } }
+
+.panel { background: #0c0a06; border: 1px solid #2a2010; border-radius: 14px; padding: 22px; }
+.panel-title { color: #6a5830; font-size: 11px; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 18px; }
+
+.field { margin-bottom: 16px; }
+.field-head { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.field-label { color: #a89060; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+.field-hint  { color: #5a5040; font-size: 11px; }
+.field-wrap  { position: relative; }
+
+/* All inputs are text inputs with manual formatting */
+.field-wrap input {
+  width: 100%; background: #0d0b07; border: 1px solid #3a2f1a; border-radius: 6px;
+  padding: 10px 42px 10px 14px; color: #f0e0b0; font-size: 15px;
+  font-family: 'Courier New', monospace; outline: none; transition: border-color 0.2s; }
+.field-wrap input:focus { border-color: #c9a84c; }
+.field-suffix { position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+  color: #6a5830; font-size: 13px; pointer-events: none; user-select: none; }
+
+.toggle-row { display: flex; gap: 10px; margin-top: 8px; }
+.toggle-btn {
+  flex: 1; padding: 10px 6px; border-radius: 6px; font-family: 'Courier New', monospace;
+  font-size: 11px; letter-spacing: 1px; cursor: pointer; transition: all 0.2s;
+  border: 1px solid #2a2010; background: #0d0b07; color: #5a4820; }
+.toggle-btn.active { background: linear-gradient(135deg,#2a1f08,#3a2a10); border-color: #c9a84c; color: #f0d070; }
+
+.results { display: flex; flex-direction: column; gap: 14px; }
+.card-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+.card { background: #0f0d08; border: 1px solid #2a2010; border-radius: 10px; padding: 14px 16px; }
+.card.accent { background: linear-gradient(135deg,#1a1305,#221808); border-color: #c9a84c; position: relative; overflow: hidden; }
+.card.accent::before { content:''; position:absolute; top:0; left:0; right:0; height:2px;
+  background: linear-gradient(90deg,transparent,#c9a84c,transparent); }
+.card-label { color: #7a6040; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.card-value { color: #d4b870; font-size: 16px; font-weight: bold; }
+.card.accent .card-value { color: #f0d070; font-size: 20px; }
+
+.events-wrap { max-height: 210px; overflow-y: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+th { text-align: right; font-weight: normal; color: #5a4820; padding-bottom: 8px; border-bottom: 1px solid #2a2010; }
+th:first-child { text-align: left; }
+td { padding: 5px 0; border-bottom: 1px solid #1a1407; color: #a08040; text-align: right; }
+td:first-child { text-align: left; }
+.td-gold { color: #c9a84c; }
+
+.chart-container { position: relative; }
+.chart-tooltip {
+  position: absolute; background: #1a1407; border: 1px solid #3a2f1a;
+  border-radius: 8px; padding: 10px 14px; font-size: 12px; pointer-events: none;
+  opacity: 0; transition: opacity 0.15s; white-space: nowrap; z-index: 10; line-height: 1.7; }
+
+.footer { text-align: center; color: #2a2010; font-size: 11px; margin-top: 18px; letter-spacing: 2px; }
+</style>
+</head>
+<body>
+<div class="grid-bg"></div>
+<div class="wrap">
+  <div class="subtitle">&#9670; ФИНАНСОВЫЙ ИНСТРУМЕНТ &#9670;</div>
+  <h1>КАЛЬКУЛЯТОР ВКЛАДА</h1>
+  <div class="divider">&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;&#9473;</div>
+
+  <div class="cols">
+    <!-- LEFT -->
+    <div class="panel">
+      <div class="panel-title">&#9672; Параметры вклада</div>
+
+      <div class="field">
+        <div class="field-head"><span class="field-label">Сумма вклада</span></div>
+        <div class="field-wrap">
+          <input type="text" id="principal" value="100 000" inputmode="numeric" data-raw="100000">
+          <span class="field-suffix">&#8381;</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="field-label">Годовая ставка</span><span class="field-hint">0.01–1000%</span></div>
+        <div class="field-wrap">
+          <input type="text" id="rate" value="16" inputmode="decimal" data-raw="16">
+          <span class="field-suffix">%</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="field-label">Срок вклада</span><span class="field-hint">1–36500 дней</span></div>
+        <div class="field-wrap">
+          <input type="text" id="termDays" value="365" inputmode="numeric" data-raw="365">
+          <span class="field-suffix">дн.</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-head"><span class="field-label">Период начисления %</span><span class="field-hint">любое число дней</span></div>
+        <div class="field-wrap">
+          <input type="text" id="accrualDays" value="1" inputmode="numeric" data-raw="1">
+          <span class="field-suffix">дн.</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="field-label">Капитализация процентов</div>
+        <div class="toggle-row">
+          <button class="toggle-btn active" id="btnNoCap" onclick="setCap(false)">БЕЗ</button>
+          <button class="toggle-btn" id="btnCap" onclick="setCap(true)">С КАПИТАЛИЗАЦИЕЙ</button>
+        </div>
+      </div>
+
+      <div class="field" id="capDaysField" style="display:none">
+        <div class="field-head"><span class="field-label">Период капитализации</span><span class="field-hint">1 = ежедневно</span></div>
+        <div class="field-wrap">
+          <input type="text" id="capDays" value="30" inputmode="numeric" data-raw="30">
+          <span class="field-suffix">дн.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+    <div class="results">
+      <div class="panel">
+        <div class="panel-title">&#9672; Итог расчёта</div>
+        <div class="card-grid">
+          <div class="card"><div class="card-label">Сумма вклада</div><div class="card-value" id="r-principal">—</div></div>
+          <div class="card"><div class="card-label">Доход по %</div><div class="card-value" id="r-interest">—</div></div>
+        </div>
+        <div class="card accent"><div class="card-label">Итоговая сумма</div><div class="card-value" id="r-total">—</div></div>
+        <div class="card-grid" style="margin-top:10px">
+          <div class="card"><div class="card-label" id="r-rate-label">Ставка</div><div class="card-value" id="r-rate">—</div></div>
+          <div class="card"><div class="card-label" id="r-count-label">Начислений</div><div class="card-value" id="r-count">—</div></div>
+        </div>
+        <div class="card" id="r-per-card" style="margin-top:10px;display:none">
+          <div class="card-label" id="r-per-label">За период</div>
+          <div class="card-value" id="r-per">—</div>
+        </div>
+        <div id="r-remainder" style="margin-top:8px;color:#5a4820;font-size:11px;text-align:center;display:none"></div>
+      </div>
+
+      <div class="panel" id="eventsPanel" style="display:none">
+        <div class="panel-title">&#9672; Первые начисления</div>
+        <div class="events-wrap"><table id="eventsTable"></table></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="panel" style="margin-top:18px">
+    <div class="panel-title">&#9672; Рост вклада по дням</div>
+    <div class="chart-container">
+      <div class="chart-tooltip" id="tooltip"></div>
+      <svg id="chart" width="100%" style="display:block;overflow:visible"></svg>
+      <div style="display:flex;gap:24px;margin-top:10px;font-size:12px;justify-content:center">
+        <span style="color:#c9a84c">&#9135;&#9135; Сумма вклада</span>
+        <span style="color:#4a9a5a">- - Накопленные %</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">&#9670; РАСЧЁТ НОСИТ ИНФОРМАЦИОННЫЙ ХАРАКТЕР &#9670;</div>
+</div>
+
+<script>
+// ── Formatting helpers ──────────────────────────────────────────────────────
+const RUB = n => new Intl.NumberFormat('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
+
+// Format integer with narrow no-break spaces every 3 digits
+function fmtInt(raw) {
+  return String(Math.round(raw)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u2009');
+}
+
+// Format decimal (rate, etc.) – keep up to 4 decimal places, no trailing zeros
+function fmtDec(raw) {
+  const s = String(raw);
+  // If it looks like an integer just return it
+  return s.includes('.') ? parseFloat(raw).toString() : s;
+}
+
+// Strip all spaces/non-digits except dot, parse float
+function parseRaw(str) {
+  return parseFloat(str.replace(/[\s\u00a0\u2009]/g,'').replace(',','.')) || 0;
+}
+
+// ── Input setup ─────────────────────────────────────────────────────────────
+// ids that need thousand-sep formatting (integers only)
+const INT_FIELDS  = ['principal','termDays','accrualDays','capDays'];
+// ids that are decimals (no thousand sep needed unless > 999)
+const DEC_FIELDS  = ['rate'];
+
+function setupInput(id, isInt) {
+  const inp = document.getElementById(id);
+
+  inp.addEventListener('focus', function() {
+    // Show raw number for easy editing (strip spaces)
+    const raw = parseRaw(this.value);
+    this.value = raw === 0 ? '' : String(raw).replace('.',',');
+    this.dataset.raw = raw;
+  });
+
+  inp.addEventListener('input', function() {
+    // Allow digits, dot, comma
+    this.value = this.value.replace(/[^\d.,]/g,'');
+    this.dataset.raw = parseRaw(this.value);
+    calc();
+  });
+
+  inp.addEventListener('blur', function() {
+    const raw = parseRaw(this.value);
+    this.dataset.raw = raw;
+    if (isInt) {
+      this.value = fmtInt(raw || 0);
+    } else {
+      this.value = (raw || 0).toString().replace('.',',');
+    }
+    calc();
+  });
+
+  // Also handle keydown for arrows (increment/decrement)
+  inp.addEventListener('keydown', function(e) {
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      e.preventDefault();
+      let raw = parseRaw(this.value);
+      const step = isInt ? 1 : 0.1;
+      raw = e.key === 'ArrowUp' ? raw + step : Math.max(0, raw - step);
+      this.dataset.raw = raw;
+      if (isInt) this.value = fmtInt(raw);
+      else this.value = parseFloat(raw.toFixed(4)).toString().replace('.',',');
+      calc();
+    }
+  });
+}
+
+INT_FIELDS.forEach(id => setupInput(id, true));
+DEC_FIELDS.forEach(id => setupInput(id, false));
+
+function getRaw(id) {
+  return parseFloat(document.getElementById(id).dataset.raw) || 0;
+}
+
+// ── Capitalization toggle ───────────────────────────────────────────────────
+let useCap = false;
+function setCap(v) {
+  useCap = v;
+  document.getElementById('btnNoCap').className = 'toggle-btn'+(v?'':' active');
+  document.getElementById('btnCap').className   = 'toggle-btn'+(v?' active':'');
+  document.getElementById('capDaysField').style.display = v ? '' : 'none';
+  calc();
+}
+
+// ── Calculation ─────────────────────────────────────────────────────────────
+function calc() {
+  const principal   = Math.max(1, getRaw('principal'));
+  const rate        = Math.max(0.01, Math.min(1000, getRaw('rate')));
+  const termDays    = Math.max(1, Math.min(36500, getRaw('termDays')));
+  const accrualDays = Math.max(1, Math.min(termDays, getRaw('accrualDays')));
+  const capDays     = Math.max(1, Math.min(termDays, getRaw('capDays')));
+  const r = rate / 100;
+
+  let interest, total, chartData=[], events=[];
+  let rateLabel, rateVal, countLabel, countVal;
+  let perLabel='', perVal='', showPer=false, remainder=0;
+
+  if (!useCap) {
+    interest = principal * r * termDays / 365;
+    total    = principal + interest;
+    const cnt = Math.floor(termDays / accrualDays);
+    const iPA = principal * r * accrualDays / 365;
+    rateLabel='Простая ставка'; rateVal=rate.toFixed(3)+'\u202f%';
+    countLabel='Начислений'; countVal=fmtInt(cnt);
+    perLabel='За '+fmtInt(accrualDays)+' дн.'; perVal=RUB(iPA)+'\u202f\u20bd'; showPer=true;
+
+    const step = Math.max(1, Math.floor(termDays/100));
+    for (let d=0; d<=termDays; d+=step) {
+      const tot = principal + principal*r*d/365;
+      chartData.push({day:d, interest:+(tot-principal).toFixed(2), total:+tot.toFixed(2)});
+    }
+    if (chartData[chartData.length-1].day !== termDays)
+      chartData.push({day:termDays, interest:+interest.toFixed(2), total:+total.toFixed(2)});
+
+    for (let i=1; i<=Math.min(cnt,12); i++)
+      events.push({day:fmtInt(i*accrualDays), a:RUB(iPA)+'\u202f\u20bd', b:RUB(principal+iPA*i)+'\u202f\u20bd'});
+
+  } else {
+    const N=capDays, periods=Math.floor(termDays/N);
+    remainder = termDays % N;
+    const rpp = r * N / 365;
+    let bal = principal;
+    for (let i=1; i<=periods; i++) {
+      const earned = bal * rpp; bal += earned;
+      if (i<=12) events.push({day:fmtInt(i*N), a:RUB(earned)+'\u202f\u20bd', b:RUB(bal)+'\u202f\u20bd'});
+    }
+    if (remainder>0) bal += bal * r * remainder / 365;
+    interest = bal - principal; total = bal;
+    const eff = (Math.pow(1+rpp, 365/N)-1)*100;
+    rateLabel='Эфф. год. ставка'; rateVal=eff.toFixed(3)+'\u202f%';
+    countLabel='Кол-во периодов'; countVal=fmtInt(periods);
+
+    const step=Math.max(1,Math.floor(termDays/120));
+    for (let d=0; d<=termDays; d+=step) {
+      const fp=Math.floor(d/N), rem=d%N;
+      let b=principal*Math.pow(1+rpp,fp);
+      if (rem>0) b*=1+r*rem/365;
+      chartData.push({day:d, interest:+(b-principal).toFixed(2), total:+b.toFixed(2)});
+    }
+    if (chartData[chartData.length-1].day !== termDays)
+      chartData.push({day:termDays, interest:+interest.toFixed(2), total:+total.toFixed(2)});
+  }
+
+  // Update DOM
+  set('r-principal', RUB(principal)+'\u202f\u20bd');
+  set('r-interest',  RUB(interest)+'\u202f\u20bd');
+  set('r-total',     RUB(total)+'\u202f\u20bd');
+  set('r-rate-label', rateLabel);
+  set('r-rate',       rateVal);
+  set('r-count-label',countLabel);
+  set('r-count',      countVal);
+
+  const pc = document.getElementById('r-per-card');
+  pc.style.display = showPer ? '' : 'none';
+  if (showPer) { set('r-per-label', perLabel); set('r-per', perVal); }
+
+  const re = document.getElementById('r-remainder');
+  re.style.display = (useCap && remainder>0) ? '' : 'none';
+  if (useCap && remainder>0) re.textContent = '+ '+fmtInt(remainder)+' дн. неполного периода учтены';
+
+  const ep = document.getElementById('eventsPanel');
+  ep.style.display = events.length ? '' : 'none';
+  if (events.length) {
+    const hA=useCap?'Начислено':'Проценты', hB=useCap?'Баланс':'Итого';
+    let html=`<thead><tr><th>День</th><th>${hA}</th><th>${hB}</th></tr></thead><tbody>`;
+    events.forEach(e=>{ html+=`<tr><td>${e.day}</td><td>${e.a}</td><td class="td-gold">${e.b}</td></tr>`; });
+    if (events.length===12) html+=`<tr><td colspan="3" style="color:#4a3820;font-size:11px;text-align:center;padding:6px 0">…первые 12 периодов</td></tr>`;
+    document.getElementById('eventsTable').innerHTML = html+'</tbody>';
+  }
+
+  drawChart(chartData);
+}
+
+function set(id, txt) { document.getElementById(id).textContent = txt; }
+
+// ── SVG Chart ───────────────────────────────────────────────────────────────
+function drawChart(data) {
+  const svg = document.getElementById('chart');
+  const W   = svg.parentElement.clientWidth || 800;
+  const H=230, PL=64, PR=16, PT=12, PB=36;
+  const cW=W-PL-PR, cH=H-PT-PB;
+
+  const maxV=Math.max(...data.map(d=>d.total));
+  const minV=Math.min(...data.map(d=>d.total));
+  const spread=maxV-minV||1;
+  const maxDay=data[data.length-1].day||1;
+
+  const xOf=d=>PL+(d/maxDay)*cW;
+  const yOf=v=>PT+cH-((v-minV)/spread)*cH;
+
+  const yTicks=Array.from({length:5},(_,i)=>minV+spread*i/4);
+  const xCount=Math.min(6,data.length);
+  const xTicks=Array.from({length:xCount},(_,i)=>Math.round(maxDay*i/(xCount-1)));
+
+  const path=key=>data.map((d,i)=>`${i?'L':'M'}${xOf(d.day).toFixed(1)},${yOf(d[key]).toFixed(1)}`).join(' ');
+
+  // Y-axis label formatter: use thousands for large numbers
+  const yLabel=v=>{
+    if(Math.abs(v)>=1e6) return (v/1e6).toFixed(1).replace('.',',')+'\u202fм';
+    if(Math.abs(v)>=1e3) return (v/1e3).toFixed(0)+'\u202fк';
+    return v.toFixed(0);
+  };
+
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.setAttribute('height',H);
+  svg.innerHTML=`
+    ${yTicks.map(v=>`<line x1="${PL}" y1="${yOf(v).toFixed(1)}" x2="${W-PR}" y2="${yOf(v).toFixed(1)}" stroke="#1a1407" stroke-width="1"/>`).join('')}
+    ${yTicks.map(v=>`<text x="${PL-6}" y="${(yOf(v)+4).toFixed(1)}" text-anchor="end" fill="#4a3820" font-size="11" font-family="Courier New,monospace">${yLabel(v)}</text>`).join('')}
+    ${xTicks.map(d=>`<text x="${xOf(d).toFixed(1)}" y="${H-8}" text-anchor="middle" fill="#4a3820" font-size="11" font-family="Courier New,monospace">${d}</text>`).join('')}
+    <line x1="${PL}" y1="${PT}" x2="${PL}" y2="${PT+cH}" stroke="#2a2010" stroke-width="1"/>
+    <line x1="${PL}" y1="${PT+cH}" x2="${W-PR}" y2="${PT+cH}" stroke="#2a2010" stroke-width="1"/>
+    <path d="${path('interest')}" fill="none" stroke="#4a9a5a" stroke-width="1.5" stroke-dasharray="5 3"/>
+    <path d="${path('total')}" fill="none" stroke="#c9a84c" stroke-width="2"/>
+    <rect id="hr" x="${PL}" y="${PT}" width="${cW}" height="${cH}" fill="transparent" style="cursor:crosshair"/>
+    <line id="hl" x1="0" y1="${PT}" x2="0" y2="${PT+cH}" stroke="#3a2f1a" stroke-width="1" opacity="0"/>
+    <circle id="hcT" r="4" fill="#c9a84c" opacity="0"/>
+    <circle id="hcI" r="4" fill="#4a9a5a" opacity="0"/>
+  `;
+
+  const hr=document.getElementById('hr'), hl=document.getElementById('hl');
+  const hcT=document.getElementById('hcT'), hcI=document.getElementById('hcI');
+  const tip=document.getElementById('tooltip');
+  const cc=svg.parentElement;
+
+  hr.addEventListener('mousemove',e=>{
+    const rect=svg.getBoundingClientRect();
+    const frac=Math.max(0,Math.min(1,(e.clientX-rect.left-PL)/cW));
+    const idx=Math.round(frac*(data.length-1));
+    const pt=data[idx]; if(!pt)return;
+    const x=xOf(pt.day);
+    hl.setAttribute('x1',x); hl.setAttribute('x2',x); hl.setAttribute('opacity',1);
+    hcT.setAttribute('cx',x); hcT.setAttribute('cy',yOf(pt.total)); hcT.setAttribute('opacity',1);
+    hcI.setAttribute('cx',x); hcI.setAttribute('cy',yOf(pt.interest)); hcI.setAttribute('opacity',1);
+    tip.style.opacity=1;
+    tip.innerHTML=`<span style="color:#a89060;font-size:11px">ДЕНЬ ${pt.day}</span><br>`+
+      `<span style="color:#c9a84c">Сумма: ${RUB(pt.total)}\u202f\u20bd</span><br>`+
+      `<span style="color:#4a9a5a">Проценты: ${RUB(pt.interest)}\u202f\u20bd</span>`;
+    const ccRect=cc.getBoundingClientRect();
+    let tx=e.clientX-ccRect.left+14;
+    if(tx+220>W) tx=tx-240;
+    tip.style.left=tx+'px';
+    tip.style.top=(e.clientY-ccRect.top-50)+'px';
+  });
+  hr.addEventListener('mouseleave',()=>{
+    hl.setAttribute('opacity',0); hcT.setAttribute('opacity',0); hcI.setAttribute('opacity',0); tip.style.opacity=0;
+  });
+}
+
+window.addEventListener('resize', calc);
+calc();
+</script>
+</body>
+</html>
